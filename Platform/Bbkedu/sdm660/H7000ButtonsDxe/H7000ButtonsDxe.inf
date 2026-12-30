@@ -11,7 +11,7 @@
   FILE_GUID                      = 6b1e2a44-8c3d-4f5a-9e7b-2d4c6a8f0b13
   MODULE_TYPE                    = DXE_DRIVER
   VERSION_STRING                 = 1.0
-  ENTRY_POINT                    = EfiMain
+  ENTRY_POINT                    = H7000ButtonsEntryPoint
 
 [Sources]
   H7000ButtonsDxe.c
