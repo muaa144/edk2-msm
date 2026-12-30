@@ -132,6 +132,11 @@ READ_LOCK_STATUS   = TRUE
   INF Platform/Bbkedu/sdm660/UsbProbeDxe/UsbProbeDxe.inf
   INF Platform/Bbkedu/sdm660/UsbProbeApp/UsbProbeApp.inf
 
+  #
+  # H7000 physical buttons driver (SimpleTextIn + SimpleTextInputEx)
+  #
+  INF Platform/Bbkedu/sdm660/H7000ButtonsDxe/H7000ButtonsDxe.inf
+
 # BSP drivers
 !include Platform/Qualcomm/sdm660/dxe.fdf.inc
   #

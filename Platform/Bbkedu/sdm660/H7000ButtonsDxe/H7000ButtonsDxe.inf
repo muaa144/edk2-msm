@@ -1,0 +1,33 @@
+## @file
+#  H7000 (BBK S5 / SDM660) physical button driver.
+#
+#  Reads Volume Up (PM660L GPIO7), Volume Down and Power (PM660 PON) over
+#  SPMI and produces EFI_SIMPLE_TEXT_INPUT_PROTOCOL +
+#  EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL.
+##
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = H7000ButtonsDxe
+  FILE_GUID                      = 6b1e2a44-8c3d-4f5a-9e7b-2d4c6a8f0b13
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = EfiMain
+
+[Sources]
+  H7000ButtonsDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiLib
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  DebugLib
+
+[Depex]
+  TRUE
