@@ -82,7 +82,6 @@ static EFI_GUID mSimpleTextInputExGuid = { 0xdd9e7534, 0x7762, 0x4698,
 static EFI_GUID mExitBootServicesGuid = { 0x27abf055, 0xb1b8, 0x4c26,
                                           { 0x80, 0x48, 0x74, 0xdf, 0xa2, 0x5a, 0x25, 0xba } };
 
-static EFI_SYSTEM_TABLE  *mST;
 static EFI_BOOT_SERVICES *mBS;
 
 static QCOM_SPMI_PROTOCOL *mSpmi;
@@ -96,7 +95,6 @@ static KEY_NOTIFY_ENTRY mNotifies[MAX_KEY_NOTIFIES];
 static UINT8   mStable;       /* bit0 = up, bit1 = down, bit2 = power */
 static UINT8   mDebounce[3];
 static UINT16  mRepeat[3];
-static UINTN   mPrintCount;
 static EFI_KEY_TOGGLE_STATE mKeyToggleState;
 
 static EFI_EVENT  mTimerEvent;
@@ -107,62 +105,6 @@ static EFI_EVENT  mExitEvent;
 static BOOLEAN    mExitBootServices;
 static EFI_SIMPLE_TEXT_INPUT_PROTOCOL    mTextIn;
 static EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL mTextInEx;
-
-/* ---------------- tiny console output helper (no PrintLib linked) ------- */
-
-static VOID
-PrintAscii (
-  IN CONST CHAR8 *Str
-  )
-{
-  CHAR16  Buf[128];
-  UINTN   i;
-
-  if ((mST == NULL) || (mST->ConOut == NULL) || (Str == NULL)) {
-    return;
-  }
-  for (i = 0; (i < (sizeof (Buf) / sizeof (Buf[0]) - 1)) && (Str[i] != 0); i++) {
-    Buf[i] = (CHAR16)(UINT8)Str[i];
-  }
-  Buf[i] = 0;
-  mST->ConOut->OutputString (mST->ConOut, Buf);
-}
-
-static VOID
-PrintHexNibble (
-  IN UINT8 Nibble
-  )
-{
-  CHAR16  Ch[2];
-
-  Ch[0] = (CHAR16)((Nibble < 10) ? ('0' + Nibble) : ('A' + Nibble - 10));
-  Ch[1] = 0;
-  mST->ConOut->OutputString (mST->ConOut, Ch);
-}
-
-static VOID
-PrintHexByte (
-  IN UINT8 Value
-  )
-{
-  PrintHexNibble ((UINT8)(Value >> 4));
-  PrintHexNibble ((UINT8)(Value & 0x0F));
-}
-
-static VOID
-PrintHex32 (
-  IN UINT32 Value
-  )
-{
-  PrintHexNibble ((UINT8)(Value >> 28));
-  PrintHexNibble ((UINT8)((Value >> 24) & 0x0F));
-  PrintHexNibble ((UINT8)((Value >> 20) & 0x0F));
-  PrintHexNibble ((UINT8)((Value >> 16) & 0x0F));
-  PrintHexNibble ((UINT8)((Value >> 12) & 0x0F));
-  PrintHexNibble ((UINT8)((Value >> 8) & 0x0F));
-  PrintHexNibble ((UINT8)((Value >> 4) & 0x0F));
-  PrintHexNibble ((UINT8)(Value & 0x0F));
-}
 
 /* ---------------- key notify ---------------- */
 
@@ -244,23 +186,8 @@ SignalWaitEvents (
 }
 
 static VOID
-PrintKey (
-  IN CONST CHAR8 *Name
-  )
-{
-  if (mPrintCount >= 16) {
-    return;
-  }
-  mPrintCount++;
-  PrintAscii ("H7000Buttons: key ");
-  PrintAscii (Name);
-  PrintAscii ("\r\n");
-}
-
-static VOID
 EnqueueKey (
-  IN UINT16        ScanCode,
-  IN CONST CHAR8  *Name
+  IN UINT16        ScanCode
   )
 {
   UINTN  Next;
@@ -273,7 +200,6 @@ EnqueueKey (
     SignalWaitEvents ();
   }
 
-  PrintKey (Name);
   InvokeKeyNotifies (ScanCode);
 }
 
@@ -386,11 +312,11 @@ PollKeys (
         if (Cur) {
           mRepeat[i] = 0;
           if (i == 0) {
-            EnqueueKey (SCAN_UP, "UP");
+            EnqueueKey (SCAN_UP);
           } else if (i == 1) {
-            EnqueueKey (SCAN_DOWN, "DOWN");
+            EnqueueKey (SCAN_DOWN);
           } else {
-            EnqueueKey (SCAN_SUSPEND, "POWER");
+            EnqueueKey (SCAN_SUSPEND);
           }
         }
       }
@@ -404,9 +330,9 @@ PollKeys (
         mRepeat[i]++;
       }
       if (mRepeat[i] == 40) {
-        EnqueueKey ((i == 0) ? SCAN_UP : SCAN_DOWN, (i == 0) ? "UP" : "DOWN");
+        EnqueueKey ((i == 0) ? SCAN_UP : SCAN_DOWN);
       } else if ((mRepeat[i] > 40) && (((mRepeat[i] - 40) % 10) == 0)) {
-        EnqueueKey ((i == 0) ? SCAN_UP : SCAN_DOWN, (i == 0) ? "UP" : "DOWN");
+        EnqueueKey ((i == 0) ? SCAN_UP : SCAN_DOWN);
       }
     } else {
       mRepeat[i] = 0;
@@ -459,8 +385,6 @@ SpmiReadyNotify (
   EFI_STATUS  Status;
   UINT8       Pon;
   UINT8       Gpio;
-  UINT32      Res1;
-  UINT32      Res2;
 
   if (mSpmi != NULL) {
     return;
@@ -471,22 +395,12 @@ SpmiReadyNotify (
     return;
   }
 
-  Res2 = ConfigureVolumeUpGpio ();
+  (VOID)ConfigureVolumeUpGpio ();
 
   Pon  = 0;
   Gpio = 0;
-  Res1 = SpmiReadByte (SPMI_SID_PM660, REG_PON_RT_STS, &Pon);
-  Res2 |= SpmiReadByte (SPMI_SID_PM660L, REG_GPIO7_RT_STS, &Gpio);
-
-  PrintAscii ("H7000Buttons: spmi ok pon(r=");
-  PrintHex32 (Res1);
-  PrintAscii (",v=0x");
-  PrintHexByte (Pon);
-  PrintAscii (") gpio7(r=");
-  PrintHex32 (Res2);
-  PrintAscii (",v=0x");
-  PrintHexByte (Gpio);
-  PrintAscii (")\r\n");
+  (VOID)SpmiReadByte (SPMI_SID_PM660, REG_PON_RT_STS, &Pon);
+  (VOID)SpmiReadByte (SPMI_SID_PM660L, REG_GPIO7_RT_STS, &Gpio);
 }
 
 /* ---------------- SimpleTextInput implementation ---------------- */
@@ -657,7 +571,6 @@ H7000ButtonsEntryPoint (
   EFI_STATUS  Status;
   EFI_HANDLE  Handle;
 
-  mST = SystemTable;
   mBS = SystemTable->BootServices;
 
   Status = mBS->CreateEvent (
@@ -703,10 +616,8 @@ H7000ButtonsEntryPoint (
                   NULL
                   );
   if (EFI_ERROR (Status)) {
-    PrintAscii ("H7000Buttons: install SimpleTextIn/Ex failed\r\n");
     return EFI_SUCCESS;
   }
-  PrintAscii ("H7000Buttons: SimpleTextIn+Ex installed\r\n");
 
   Status = mBS->CreateEvent (
                   EVT_TIMER | EVT_NOTIFY_SIGNAL,
@@ -733,7 +644,6 @@ H7000ButtonsEntryPoint (
     SpmiReadyNotify (NULL, NULL);
   } else {
     mSpmi = NULL;
-    PrintAscii ("H7000Buttons: waiting for SPMI protocol\r\n");
     Status = mBS->CreateEvent (
                     EVT_NOTIFY_SIGNAL,
                     TPL_CALLBACK,
