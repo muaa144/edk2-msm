@@ -22,6 +22,7 @@
 
   # Simple Init
   gSimpleInitTokenSpaceGuid.PcdGuiDefaultDPI|300
+  gSimpleInitTokenSpaceGuid.PcdGuiDefaultRotate|90
 
   gRenegadePkgTokenSpaceGuid.PcdDeviceVendor|"Bbkedu"
   gRenegadePkgTokenSpaceGuid.PcdDeviceProduct|"S5"
