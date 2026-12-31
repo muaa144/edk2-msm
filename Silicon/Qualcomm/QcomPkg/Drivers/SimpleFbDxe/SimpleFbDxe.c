@@ -13,23 +13,6 @@
 #include <Protocol/GraphicsOutput.h>
 #include <Uefi.h>
 
-/*
- * Global software rotation.
- *
- * The panel scans out in its native portrait orientation, but every UEFI
- * consumer (GraphicsConsoleDxe text console, SimpleInit GUI, ...) draws
- * through Blt().  Draw into a shadow frame buffer in the logical (rotated)
- * orientation and rotate the touched rectangle into the physical panel
- * frame buffer.
- *
- * SIMPLEFB_ROTATE:
- *   0   : logical = physical (no rotation)
- *   90  : logical (u,v) -> physical (px = v, py = physicalH - 1 - u)
- *   180 : logical (u,v) -> physical (px = physicalW - 1 - u, py = physicalH - 1 - v)
- *   270 : logical (u,v) -> physical (px = physicalW - 1 - v, py = u)
- */
-#define SIMPLEFB_ROTATE  270
-
 /// Defines
 /*
  * Convert enum video_log2_bpp to bytes and bits. Note we omit the outer
@@ -75,12 +58,6 @@ DISPLAY_DEVICE_PATH mDisplayDevicePath = {
 
 STATIC FRAME_BUFFER_CONFIGURE *mFrameBufferBltLibConfigure;
 STATIC UINTN                   mFrameBufferBltLibConfigureSize;
-STATIC UINT8                  *mShadowBuffer;
-STATIC UINT8                  *mPhysicalBuffer;
-STATIC UINT32                  mPhysicalWidth;
-STATIC UINT32                  mPhysicalHeight;
-STATIC UINT32                  mLogicalWidth;
-STATIC UINT32                  mLogicalHeight;
 
 STATIC
 EFI_STATUS
@@ -140,79 +117,6 @@ DisplaySetMode(IN EFI_GRAPHICS_OUTPUT_PROTOCOL *This, IN UINT32 ModeNumber)
   return EFI_SUCCESS;
 }
 
-/**
-  Copy a rectangle from the logical shadow frame buffer into the physical
-  panel frame buffer, applying SIMPLEFB_ROTATE.
- */
-STATIC
-VOID
-DisplayRotateRect(
-    IN UINTN X, IN UINTN Y, IN UINTN Width, IN UINTN Height)
-{
-  UINT32 *Src;
-  UINT32 *Dst;
-  UINTN   Row;
-  UINTN   Col;
-  UINTN   FlushStart;
-  UINTN   FlushLength;
-
-  if ((mShadowBuffer == NULL) || (mPhysicalBuffer == NULL)) {
-    return;
-  }
-
-  if ((X >= mLogicalWidth) || (Y >= mLogicalHeight)) {
-    return;
-  }
-  if (Width > mLogicalWidth - X) {
-    Width = mLogicalWidth - X;
-  }
-  if (Height > mLogicalHeight - Y) {
-    Height = mLogicalHeight - Y;
-  }
-  if ((Width == 0) || (Height == 0)) {
-    return;
-  }
-
-  Src = (UINT32 *)mShadowBuffer;
-  Dst = (UINT32 *)mPhysicalBuffer;
-
-  for (Row = 0; Row < Height; Row++) {
-    UINTN V = Y + Row;
-    for (Col = 0; Col < Width; Col++) {
-      UINTN U = X + Col;
-#if SIMPLEFB_ROTATE == 90
-      Dst[(mPhysicalHeight - 1 - U) * mPhysicalWidth + V] =
-          Src[V * mLogicalWidth + U];
-#elif SIMPLEFB_ROTATE == 180
-      Dst[(mPhysicalHeight - 1 - V) * mPhysicalWidth +
-          (mPhysicalWidth - 1 - U)] = Src[V * mLogicalWidth + U];
-#elif SIMPLEFB_ROTATE == 270
-      Dst[U * mPhysicalWidth + (mPhysicalWidth - 1 - V)] =
-          Src[V * mLogicalWidth + U];
-#else
-      Dst[V * mPhysicalWidth + U] = Src[V * mLogicalWidth + U];
-#endif
-    }
-  }
-
-#if SIMPLEFB_ROTATE == 90
-  FlushStart  = (mPhysicalHeight - X - Width) * mPhysicalWidth;
-  FlushLength = Width * mPhysicalWidth;
-#elif SIMPLEFB_ROTATE == 180
-  FlushStart  = (mPhysicalHeight - Y - Height) * mPhysicalWidth;
-  FlushLength = Height * mPhysicalWidth;
-#elif SIMPLEFB_ROTATE == 270
-  FlushStart  = X * mPhysicalWidth;
-  FlushLength = Width * mPhysicalWidth;
-#else
-  FlushStart  = Y * mPhysicalWidth;
-  FlushLength = Height * mPhysicalWidth;
-#endif
-  WriteBackInvalidateDataCacheRange(
-      mPhysicalBuffer + FlushStart * sizeof(UINT32),
-      FlushLength * sizeof(UINT32));
-}
-
 STATIC
 EFI_STATUS
 EFIAPI
@@ -224,9 +128,9 @@ DisplayBlt(
     IN UINTN DestinationY, IN UINTN Width, IN UINTN Height,
     IN UINTN Delta OPTIONAL)
 {
+
   RETURN_STATUS Status;
   EFI_TPL       Tpl;
-
   //
   // We have to raise to TPL_NOTIFY, so we make an atomic write to the frame
   // buffer. We would not want a timer based event (Cursor, ...) to come in
@@ -236,10 +140,13 @@ DisplayBlt(
   Status = FrameBufferBlt(
       mFrameBufferBltLibConfigure, BltBuffer, BltOperation, SourceX, SourceY,
       DestinationX, DestinationY, Width, Height, Delta);
-  if (!RETURN_ERROR(Status) && (BltOperation != EfiBltVideoToBltBuffer)) {
-    DisplayRotateRect(DestinationX, DestinationY, Width, Height);
-  }
   gBS->RestoreTPL(Tpl);
+
+  // zhuowei: hack: flush the cache manually since my memory maps are still
+  // broken
+  WriteBackInvalidateDataCacheRange(
+      (void *)mDisplay.Mode->FrameBufferBase, mDisplay.Mode->FrameBufferSize);
+  // zhuowei: end hack
 
   return RETURN_ERROR(Status) ? EFI_INVALID_PARAMETER : EFI_SUCCESS;
 }
@@ -249,6 +156,7 @@ EFIAPI
 SimpleFbDxeInitialize(
     IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *SystemTable)
 {
+
   EFI_STATUS Status             = EFI_SUCCESS;
   EFI_HANDLE hUEFIDisplayHandle = NULL;
 
@@ -297,39 +205,15 @@ SimpleFbDxeInitialize(
   mDisplay.Mode->Mode          = 0;
   mDisplay.Mode->Info->Version = 0;
 
-  mPhysicalWidth  = MipiFrameBufferWidth;
-  mPhysicalHeight = MipiFrameBufferHeight;
-  mPhysicalBuffer = (UINT8 *)(UINTN)MipiFrameBufferAddr;
-
-#if SIMPLEFB_ROTATE == 90 || SIMPLEFB_ROTATE == 270
-  mLogicalWidth  = MipiFrameBufferHeight;
-  mLogicalHeight = MipiFrameBufferWidth;
-#else
-  mLogicalWidth  = MipiFrameBufferWidth;
-  mLogicalHeight = MipiFrameBufferHeight;
-#endif
-
-  mDisplay.Mode->Info->HorizontalResolution = mLogicalWidth;
-  mDisplay.Mode->Info->VerticalResolution   = mLogicalHeight;
+  mDisplay.Mode->Info->HorizontalResolution = MipiFrameBufferWidth;
+  mDisplay.Mode->Info->VerticalResolution   = MipiFrameBufferHeight;
 
   /* SimpleFB runs on a8r8g8b8 (VIDEO_BPP32) for DB410c */
-  UINT32 LineLength      = mLogicalWidth * VNBYTES(VIDEO_BPP32);
-  UINT32 FrameBufferSize = LineLength * mLogicalHeight;
+  UINT32               LineLength = MipiFrameBufferWidth * VNBYTES(VIDEO_BPP32);
+  UINT32               FrameBufferSize    = LineLength * MipiFrameBufferHeight;
+  EFI_PHYSICAL_ADDRESS FrameBufferAddress = MipiFrameBufferAddr;
 
-  if (mShadowBuffer == NULL) {
-    EFI_PHYSICAL_ADDRESS ShadowAddress = 0;
-    Status                             = gBS->AllocatePages(
-        AllocateAnyPages, EfiRuntimeServicesData,
-        EFI_SIZE_TO_PAGES(FrameBufferSize), &ShadowAddress);
-    if (EFI_ERROR(Status)) {
-      return Status;
-    }
-    mShadowBuffer = (UINT8 *)(UINTN)ShadowAddress;
-  }
-  EFI_PHYSICAL_ADDRESS FrameBufferAddress =
-      (EFI_PHYSICAL_ADDRESS)(UINTN)mShadowBuffer;
-
-  mDisplay.Mode->Info->PixelsPerScanLine = mLogicalWidth;
+  mDisplay.Mode->Info->PixelsPerScanLine = MipiFrameBufferWidth;
   mDisplay.Mode->Info->PixelFormat = PixelBlueGreenRedReserved8BitPerColor;
   mDisplay.Mode->SizeOfInfo      = sizeof(EFI_GRAPHICS_OUTPUT_MODE_INFORMATION);
   mDisplay.Mode->FrameBufferBase = FrameBufferAddress;
@@ -354,14 +238,10 @@ SimpleFbDxeInitialize(
   // zhuowei: clear the screen to black
   // UEFI standard requires this, since text is white - see
   // OvmfPkg/QemuVideoDxe/Gop.c
-  ZeroMem((void *)mShadowBuffer, FrameBufferSize);
-  ZeroMem(
-      (void *)mPhysicalBuffer,
-      (UINTN)mPhysicalWidth * mPhysicalHeight * VNBYTES(VIDEO_BPP32));
+  ZeroMem((void *)FrameBufferAddress, FrameBufferSize);
   // hack: clear cache
   WriteBackInvalidateDataCacheRange(
-      (void *)mPhysicalBuffer,
-      (UINTN)mPhysicalWidth * mPhysicalHeight * VNBYTES(VIDEO_BPP32));
+      (void *)FrameBufferAddress, FrameBufferSize);
   // zhuowei: end
 
   /* Register handle */
