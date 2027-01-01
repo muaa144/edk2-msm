@@ -1,6 +1,9 @@
 //
 // H7000 (SDM660) WCN3990 WiFi platform devices
 //
+//
+// DIAGNOSTIC BUILD: ADSP/CDSP/AMSS _DEP removed to force Windows enumeration.
+//
 // Adapted from the LG G7 (judyln, SDM845) DSDT and the upstream
 // edk2-msm sdm845 AcpiTables/cbsp_mproc.asl.
 //
@@ -166,15 +169,6 @@ Device (PDSR)
 //
 Device (ADSP)
 {
-    Name (_DEP, Package (0x06)
-    {
-        PILC,
-        GLNK,
-        IPC0,
-        RPEN,
-        SSDD,
-        PDSR
-    })
     Name (_HID, "QCOM023D")
     Alias (\_SB.PSUB, _SUB)
     Method (_CRS, 0, NotSerialized)
@@ -196,15 +190,6 @@ Device (ADSP)
 //
 Device (CDSP)
 {
-    Name (_DEP, Package (0x06)
-    {
-        PILC,
-        GLNK,
-        IPC0,
-        RPEN,
-        SSDD,
-        PDSR
-    })
     Name (_HID, "QCOM02F7")
     Alias (\_SB.PSUB, _SUB)
     Method (_CRS, 0, NotSerialized)
@@ -227,15 +212,6 @@ Device (CDSP)
 Device (AMSS)
 {
     Name (_CCA, Zero)
-    Name (_DEP, Package (0x06)
-    {
-        PILC,
-        GLNK,
-        IPC0,
-        RPEN,
-        SSDD,
-        PDSR
-    })
     Name (_HID, "QCOM023E")
     Name (WLEN, One)
     Method (_STA, 0, NotSerialized)
