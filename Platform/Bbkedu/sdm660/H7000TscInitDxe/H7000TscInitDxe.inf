@@ -1,0 +1,36 @@
+## @file
+#  H7000 (BBK S5 / SDM660) pre-OS touch hardware init for Windows on ARM.
+#
+#  Not a UEFI touch driver: installs no input protocol.  Enables the BLSP1
+#  QUP1 I2C clocks, muxes GPIO2/3 to blsp_i2c1, resets the FocalTech FT3518
+#  and (if needed) switches it from HID-I2C to standard I2C mode so that the
+#  Windows HID minidriver (ACPI\FTSC3518) can talk to it.
+##
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = H7000TscInitDxe
+  FILE_GUID                      = 5e3a4c11-9f2b-4d7a-b1c8-2f6a7d9e0b12
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = H7000TscInitEntryPoint
+
+[Sources]
+  H7000TscInitDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/Qualcomm/QcomPkg/QcomPkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  BaseMemoryLib
+  DebugLib
+
+[Protocols]
+  gQcomI2cProtocolGuid
+  gQcomTlmmProtocolGuid
+  gEfiClockProtocolGuid
+
+[Depex]
+  gQcomI2cProtocolGuid AND gQcomTlmmProtocolGuid AND gEfiClockProtocolGuid

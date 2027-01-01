@@ -35,3 +35,8 @@ Include("pmic_core.asl")
 
 // copied from msm8998, need to check   
 Include("pep_lpi.asl")
+
+//
+// Windows on ARM touch stack (BAM3 / I2C1 / GIO0 / FT3518)
+//
+Include("touch.asl")

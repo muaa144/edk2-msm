@@ -136,6 +136,7 @@ READ_LOCK_STATUS   = TRUE
   # H7000 physical buttons driver (SimpleTextIn + SimpleTextInputEx)
   #
   INF Platform/Bbkedu/sdm660/H7000ButtonsDxe/H7000ButtonsDxe.inf
+  INF Platform/Bbkedu/sdm660/H7000TscInitDxe/H7000TscInitDxe.inf
 
 # BSP drivers
 !include Platform/Qualcomm/sdm660/dxe.fdf.inc
