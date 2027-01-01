@@ -3,12 +3,7 @@
 //
 Device (SDC1)
 {
-    //Name (_DEP, Package (One)  // _DEP: Dependencies
-    //{
-    //    \_SB.PEP0
-    //})
-    Name (_HID, "QCOM24BF")  // _HID: Hardware ID
-    Name (_CID, "ACPIQCOM24BF")  // _CID: Compatible ID
+    Name (_HID, "QCOMF294")  // _HID: Hardware ID
     Name (_UID, Zero)  // _UID: Unique ID
     Name (_CCA, Zero)  // _CCA: Cache Coherency Attribute
     Method (_CRS, 0, NotSerialized)  // _CRS: Current Resource Settings
@@ -17,11 +12,11 @@ Device (SDC1)
         {
             Memory32Fixed (ReadWrite,
                 0x0C0C4000,         // Address Base
-                0x00000200,         // Address Length
+                0x00001000,         // Address Length
                 )
             Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive, ,, )
             {
-                0x0000009D,
+                0x0000008E,
             }
         })
         Return (RBUF) /* \_SB_.SDC1._CRS.RBUF */
@@ -49,4 +44,3 @@ Device (SDC1)
         Return (0x0F)
     }
 }
-
