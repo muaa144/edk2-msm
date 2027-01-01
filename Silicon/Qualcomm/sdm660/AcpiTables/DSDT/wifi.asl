@@ -53,6 +53,34 @@ Device (RPEN)
 Device (PILC)
 {
     Name (_HID, "QCOM023B")  // _HID: Hardware ID
+
+    // The qcPILC driver evaluates PILX and needs the resulting method package.
+    // Without these ACPI objects the driver fails its start with 0xc0000034.
+    Method (PILX, 0, NotSerialized)
+    {
+        Return (PILP)
+    }
+
+    Name (PILP, Package (0x01)
+    {
+        "OPCA"
+    })
+
+    Method (ACPO, 0, NotSerialized)
+    {
+        Name (PKGG, Package (0x01)
+        {
+            Package (0x03)
+            {
+                Zero,
+                Zero,
+                ToUUID ("ba58766d-abf2-4402-88d7-90ab243f6c77")
+            }
+        })
+        DerefOf (PKGG [Zero]) [Zero] = RMTB
+        DerefOf (PKGG [Zero]) [One] = RMTX
+        Return (PKGG)
+    }
 }
 
 //
