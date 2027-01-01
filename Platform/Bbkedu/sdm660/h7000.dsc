@@ -33,3 +33,4 @@
   Platform/Bbkedu/sdm660/Stage3Dxe/Stage3Dxe.inf
   Platform/Bbkedu/sdm660/UsbProbeApp/UsbProbeApp.inf
   Platform/Bbkedu/sdm660/H7000ButtonsDxe/H7000ButtonsDxe.inf
+  Platform/Bbkedu/sdm660/H7000TouchDxe/H7000TouchDxe.inf
