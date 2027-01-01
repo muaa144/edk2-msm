@@ -1,0 +1,30 @@
+[Defines]
+  INF_VERSION                    = 0x0010005
+  BASE_NAME                      = H7000CpuFreqDxe
+  FILE_GUID                      = 7e4a3b1d-5f6c-4a8e-9d2b-3c1e0a7b6d45
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = H7000CpuFreqEntryPoint
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/Qualcomm/QcomPkg/QcomPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  PrintLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiLib
+
+[Sources]
+  H7000CpuFreqDxe.c
+
+[Protocols]
+  gEfiClockProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
+
+[Depex]
+  gEfiClockProtocolGuid AND gEfiSimpleFileSystemProtocolGuid
