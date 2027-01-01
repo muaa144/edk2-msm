@@ -6787,11 +6787,6 @@ Device (GPU0)
             Return (RBUF) /* \_SB_.GPU0.AVS0._CRS.RBUF */
         }
 
-        Name (_DEP, Package (0x02)  // _DEP: Dependencies
-        {
-            \_SB.MMU1, 
-            \_SB.VFE0
-        })
     }
 
     Method (CHDV, 0, NotSerialized)
