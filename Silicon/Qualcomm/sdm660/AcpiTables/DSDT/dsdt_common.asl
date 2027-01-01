@@ -35,3 +35,6 @@ Include("pmic_core.asl")
 
 // copied from msm8998, need to check   
 Include("pep_lpi.asl")
+
+// H7000 GPU / GPU SMMU / LavPil / POST framebuffer devices
+Include("gpu.asl")
