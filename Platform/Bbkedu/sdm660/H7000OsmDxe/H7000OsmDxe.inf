@@ -1,0 +1,31 @@
+[Defines]
+  INF_VERSION                    = 0x0010005
+  BASE_NAME                      = H7000OsmDxe
+  FILE_GUID                      = 5d3a9f41-7c2e-4b6a-8e1f-2b9c0d7a6e35
+  MODULE_TYPE                    = DXE_DRIVER
+  VERSION_STRING                 = 1.0
+  ENTRY_POINT                    = H7000OsmEntryPoint
+
+[Packages]
+  MdePkg/MdePkg.dec
+  Silicon/Qualcomm/QcomPkg/QcomPkg.dec
+
+[LibraryClasses]
+  BaseLib
+  BaseMemoryLib
+  IoLib
+  MemoryAllocationLib
+  PrintLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+  UefiLib
+
+[Sources]
+  H7000OsmDxe.c
+
+[Protocols]
+  gEfiClockProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
+
+[Depex]
+  gEfiSimpleFileSystemProtocolGuid
