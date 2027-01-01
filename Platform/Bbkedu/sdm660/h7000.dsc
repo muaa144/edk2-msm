@@ -34,3 +34,4 @@
   Platform/Bbkedu/sdm660/UsbProbeApp/UsbProbeApp.inf
   Platform/Bbkedu/sdm660/H7000ButtonsDxe/H7000ButtonsDxe.inf
   Platform/Bbkedu/sdm660/H7000TscInitDxe/H7000TscInitDxe.inf
+  Platform/Bbkedu/sdm660/H7000CpuFreqDxe/H7000CpuFreqDxe.inf
