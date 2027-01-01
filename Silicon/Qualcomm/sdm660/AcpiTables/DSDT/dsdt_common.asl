@@ -42,3 +42,8 @@ Include("pep_lpi.asl")
 Include("touch.asl")
 
 Include("gpu.asl")
+
+//
+// H7000 WCN3990 WiFi subsystem
+//
+Include("wifi.asl")
